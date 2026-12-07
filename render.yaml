@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: btc-xauusd-dashboard
+    runtime: docker
+    region: singapore
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PYTHONUNBUFFERED
+        value: "1"
