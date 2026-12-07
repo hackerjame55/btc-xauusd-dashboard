@@ -1,0 +1,536 @@
+"""Central configuration, constants, RSS feeds, and NLP lexicons."""
+
+from __future__ import annotations
+
+from typing import Any
+
+SUPPORTED_SYMBOLS: tuple[str, ...] = ("BTC", "XAUUSD")
+SUPPORTED_TIMEFRAMES: tuple[str, ...] = ("1h", "4h", "1d")
+
+ASSET_META: dict[str, dict[str, Any]] = {
+    "BTC": {
+        "name": "Bitcoin",
+        "pair": "BTC/USD",
+        "decimals": 2,
+        "round_step": 1000,
+    },
+    "XAUUSD": {
+        "name": "Gold Spot",
+        "pair": "XAU/USD",
+        "decimals": 2,
+        "round_step": 50,
+    },
+}
+
+# Cache TTLs in seconds
+TTL_TICKER: int = 30
+TTL_OHLCV: int = 300
+TTL_FORECAST: int = 900
+TTL_NEWS: int = 300
+TTL_CALENDAR: int = 600
+
+# Free translation endpoint (no API key required)
+GOOGLE_TRANSLATE_URL: str = "https://translate.googleapis.com/translate_a/single"
+TRANSLATE_TIMEOUT_SECONDS: int = 4
+
+# ForexFactory free economic calendar & RSS feeds
+FOREXFACTORY_CALENDAR_URLS: list[dict[str, str]] = [
+    {
+        "name": "ForexFactory This Week (JSON)",
+        "url": "https://nfs.faireconomy.media/ff_calendar_thisweek.json",
+        "format": "json",
+    },
+    {
+        "name": "ForexFactory Next Week (JSON)",
+        "url": "https://nfs.faireconomy.media/ff_calendar_nextweek.json",
+        "format": "json",
+    },
+    {
+        "name": "ForexFactory This Week (XML)",
+        "url": "https://nfs.faireconomy.media/ff_calendar_thisweek.xml",
+        "format": "xml",
+    },
+]
+FOREXFACTORY_CALENDAR_WEB_URL: str = "https://www.forexfactory.com/calendar"
+
+# Network settings
+HTTP_TIMEOUT_SECONDS: int = 6
+HTTP_HEADERS: dict[str, str] = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/126.0.0.0 Safari/537.36"
+    ),
+    "Accept": "application/json, application/xml, text/xml, text/csv, */*",
+    "Accept-Language": "en-US,en;q=0.9",
+}
+
+# Free RSS news feeds (BTC, XAUUSD, and Macro)
+RSS_FEEDS: list[dict[str, str]] = [
+    {
+        "name": "CoinDesk",
+        "url": "https://www.coindesk.com/arc/outboundfeeds/rss/",
+        "default_asset": "BTC",
+    },
+    {
+        "name": "Cointelegraph",
+        "url": "https://cointelegraph.com/rss",
+        "default_asset": "BTC",
+    },
+    {
+        "name": "Google News BTC",
+        "url": "https://news.google.com/rss/search?q=Bitcoin+OR+BTC+crypto&hl=en-US&gl=US&ceid=US:en",
+        "default_asset": "BTC",
+    },
+    {
+        "name": "Google News Gold",
+        "url": "https://news.google.com/rss/search?q=gold+price+OR+XAUUSD+OR+bullion&hl=en-US&gl=US&ceid=US:en",
+        "default_asset": "XAUUSD",
+    },
+    {
+        "name": "Google News Macro",
+        "url": "https://news.google.com/rss/search?q=Federal+Reserve+OR+FOMC+OR+CPI+inflation&hl=en-US&gl=US&ceid=US:en",
+        "default_asset": "MACRO",
+    },
+    {
+        "name": "ForexFactory News",
+        "url": "https://www.forexfactory.com/rss.php",
+        "default_asset": "FOREXFACTORY",
+    },
+]
+
+# Weighted financial sentiment lexicons
+BULLISH_KEYWORDS: dict[str, float] = {
+    "all-time high": 1.8,
+    "record high": 1.8,
+    "breakout": 1.5,
+    "surges": 1.5,
+    "surge": 1.5,
+    "soars": 1.5,
+    "soar": 1.5,
+    "rallies": 1.4,
+    "rally": 1.4,
+    "bullish": 1.5,
+    "rate cut": 1.4,
+    "rate cuts": 1.4,
+    "dovish": 1.3,
+    "etf inflow": 1.4,
+    "etf inflows": 1.4,
+    "inflows": 1.2,
+    "inflow": 1.2,
+    "etf approval": 1.6,
+    "accumulation": 1.2,
+    "safe haven": 1.2,
+    "safe-haven": 1.2,
+    "institutional demand": 1.3,
+    "central bank buying": 1.4,
+    "cooling inflation": 1.3,
+    "disinflation": 1.2,
+    "golden cross": 1.3,
+    "rebound": 1.1,
+    "rebounds": 1.1,
+    "recovery": 1.0,
+    "jumps": 1.2,
+    "jump": 1.2,
+    "climbs": 1.1,
+    "climb": 1.1,
+    "gains": 1.0,
+    "gain": 1.0,
+    "rises": 1.0,
+    "rise": 1.0,
+    "rising": 0.9,
+    "higher": 0.8,
+    "outperforms": 1.1,
+    "outperform": 1.1,
+    "upgrade": 1.1,
+    "optimism": 1.0,
+    "easing": 1.0,
+    "adoption": 1.0,
+    "momentum": 0.8,
+    "buy": 0.7,
+    "buying": 0.8,
+    "support holds": 1.0,
+    "beats expectations": 1.1,
+    "ath": 1.4,
+    "upside": 1.0,
+    "strong demand": 1.2,
+}
+
+BEARISH_KEYWORDS: dict[str, float] = {
+    "crash": 1.8,
+    "crashes": 1.8,
+    "plunges": 1.6,
+    "plunge": 1.6,
+    "selloff": 1.5,
+    "sell-off": 1.5,
+    "liquidation": 1.5,
+    "liquidations": 1.5,
+    "bearish": 1.5,
+    "slumps": 1.4,
+    "slump": 1.4,
+    "tumbles": 1.4,
+    "tumble": 1.4,
+    "bankruptcy": 1.7,
+    "hack": 1.6,
+    "hacked": 1.6,
+    "exploit": 1.5,
+    "crackdown": 1.4,
+    "lawsuit": 1.3,
+    "sec sues": 1.5,
+    "rate hike": 1.4,
+    "rate hikes": 1.4,
+    "hawkish": 1.3,
+    "etf outflow": 1.4,
+    "etf outflows": 1.4,
+    "outflows": 1.2,
+    "outflow": 1.2,
+    "hot inflation": 1.4,
+    "sticky inflation": 1.3,
+    "inflation rises": 1.3,
+    "death cross": 1.3,
+    "recession": 1.2,
+    "default": 1.4,
+    "downgrade": 1.2,
+    "drops": 1.1,
+    "drop": 1.1,
+    "falls": 1.1,
+    "fall": 1.1,
+    "falling": 1.0,
+    "declines": 1.1,
+    "decline": 1.1,
+    "retreats": 1.0,
+    "retreat": 1.0,
+    "slides": 1.1,
+    "slide": 1.1,
+    "losses": 1.0,
+    "loss": 1.0,
+    "lower": 0.8,
+    "fear": 1.0,
+    "panic": 1.3,
+    "warning": 0.9,
+    "ban": 1.3,
+    "banned": 1.3,
+    "downside": 1.0,
+    "weak demand": 1.2,
+    "selling pressure": 1.3,
+    "yields surge": 1.1,
+    "stronger dollar": 1.0,
+    "misses expectations": 1.1,
+    "tariff shock": 1.2,
+    "pressure": 0.6,
+}
+
+# Asset detection patterns (regex, case-insensitive)
+ASSET_TAG_PATTERNS: dict[str, list[str]] = {
+    "BTC": [
+        r"\bbitcoin\b",
+        r"\bbtc\b",
+        r"\bbtcusd\b",
+        r"\bbtcusdt\b",
+        r"\bcrypto(?:currency|currencies)?\b",
+        r"\bsatoshi\b",
+        r"\bhalving\b",
+        r"\bblockchain\b",
+        r"\bcoinbase\b",
+        r"\bbinance\b",
+        r"\bmicrostrategy\b",
+        r"\bibit\b",
+        r"\bfbtc\b",
+        r"\bgbtc\b",
+    ],
+    "XAUUSD": [
+        r"\bgold\b",
+        r"\bxau\b",
+        r"\bxauusd\b",
+        r"\bpaxg\b",
+        r"\bbullion\b",
+        r"\bprecious metals?\b",
+        r"\bcomex\b",
+        r"\bspot gold\b",
+        r"\bgld\b",
+    ],
+    "MACRO": [
+        r"\bfed\b",
+        r"\bfomc\b",
+        r"\bfederal reserve\b",
+        r"\bpowell\b",
+        r"\bcpi\b",
+        r"\bpce\b",
+        r"\bppi\b",
+        r"\binflation\b",
+        r"\binterest rates?\b",
+        r"\brate cuts?\b",
+        r"\brate hikes?\b",
+        r"\btreasury\b",
+        r"\byields?\b",
+        r"\bdxy\b",
+        r"\bus dollar\b",
+        r"\bgdp\b",
+        r"\bpayroll(?:s)?\b",
+        r"\bunemployment\b",
+        r"\brecession\b",
+        r"\bcentral banks?\b",
+        r"\btariffs?\b",
+        r"\bgeopolit",
+    ],
+}
+
+# High-impact macro/catalyst tag patterns (regex, case-insensitive)
+IMPACT_TAG_PATTERNS: dict[str, list[str]] = {
+    "FED/FOMC": [
+        r"\bfed\b",
+        r"\bfomc\b",
+        r"\bfederal reserve\b",
+        r"\bpowell\b",
+        r"\brate cuts?\b",
+        r"\brate hikes?\b",
+        r"\binterest rates?\b",
+        r"\bmonetary policy\b",
+        r"\bcentral banks?\b",
+        r"\bdot plot\b",
+    ],
+    "CPI/INFLATION": [
+        r"\bcpi\b",
+        r"\bpce\b",
+        r"\bppi\b",
+        r"\binflation\b",
+        r"\bdisinflation\b",
+        r"\bstagflation\b",
+        r"\bconsumer price",
+    ],
+    "ETF": [
+        r"\betfs?\b",
+        r"\bspot bitcoin\b",
+        r"\bspot btc\b",
+        r"\bspot gold\b",
+        r"\bblackrock\b",
+        r"\bibit\b",
+        r"\bfbtc\b",
+        r"\bgbtc\b",
+        r"\bgld\b",
+        r"\bgrayscale\b",
+        r"\bfund inflows?\b",
+        r"\bfund outflows?\b",
+    ],
+    "GEOPOLITICS": [
+        r"\bwar\b",
+        r"\bconflicts?\b",
+        r"\bmiddle east\b",
+        r"\bsanctions?\b",
+        r"\btariffs?\b",
+        r"\btrade war\b",
+        r"\bgeopolit",
+        r"\bmissiles?\b",
+        r"\bsafe[- ]haven\b",
+        r"\brussia\b",
+        r"\bukraine\b",
+        r"\bisrael\b",
+        r"\biran\b",
+        r"\bchina\b",
+        r"\bnato\b",
+    ],
+    "REGULATION": [
+        r"\bsec\b",
+        r"\bcftc\b",
+        r"\bregulat",
+        r"\blawsuits?\b",
+        r"\bcompliance\b",
+        r"\bban(?:ned|s)?\b",
+        r"\bsenat(?:e|or)\b",
+        r"\bcongress\b",
+        r"\blegislation\b",
+        r"\bmica\b",
+        r"\bcrackdown\b",
+        r"\bstablecoin bill\b",
+    ],
+}
+
+# ForexFactory event keyword -> (Thai title template, Thai impact note on BTC & XAUUSD)
+FOREXFACTORY_THAI_EVENTS: list[tuple[str, str, str]] = [
+    (
+        "core cpi",
+        "ดัชนีราคาผู้บริโภคพื้นฐานสหรัฐฯ (Core CPI)",
+        "เงินเฟ้อพื้นฐานสูงกว่าคาดมักหนุนดอลลาร์แข็งค่า กดดัน XAUUSD และ BTC ระยะสั้น; หากต่ำกว่าคาดมักหนุนราคาปรับขึ้น",
+    ),
+    (
+        "cpi",
+        "ดัชนีราคาผู้บริโภคสหรัฐฯ (CPI)",
+        "ตัวเลขเงินเฟ้อหลักที่เฟดจับตา หากสูงกว่าคาดเสี่ยงชะลอลดดอกเบี้ย (กดดันทองคำและ BTC) หากชะลอตัวมักเป็นบวก",
+    ),
+    (
+        "core pce",
+        "ดัชนีราคาการใช้จ่ายเพื่อการบริโภคพื้นฐาน (Core PCE)",
+        "มาตรวัดเงินเฟ้อที่เฟดให้ความสำคัญที่สุด ส่งผลโดยตรงต่อแนวโน้มดอกเบี้ย บอนด์ยีลด์ ทองคำ (XAUUSD) และ BTC",
+    ),
+    (
+        "core ppi",
+        "ดัชนีราคาผู้ผลิตพื้นฐาน (Core PPI)",
+        "สะท้อนแรงกดดันเงินเฟ้อฝั่งต้นทุนการผลิต หากเร่งตัวมักกดดันทองคำและสินทรัพย์เสี่ยง",
+    ),
+    (
+        "ppi",
+        "ดัชนีราคาผู้ผลิตสหรัฐฯ (PPI)",
+        "ชี้นำทิศทางเงินเฟ้อในระยะถัดไป ตัวเลขต่ำกว่าคาดมักช่วยหนุน XAUUSD และ BTC",
+    ),
+    (
+        "non-farm employment",
+        "การจ้างงานนอกภาคเกษตรสหรัฐฯ (Non-Farm Payrolls / NFP)",
+        "ข่าวกล่องแดงที่ทำให้ทองคำและ BTC ผันผวนแรงที่สุด จ้างงานร้อนแรงกว่าคาดหนุน USD แข็งค่า กดดัน XAUUSD",
+    ),
+    (
+        "adp non-farm",
+        "ตัวเลขการจ้างงานภาคเอกชนสหรัฐฯ (ADP Non-Farm)",
+        "ตัวชี้วัดล่วงหน้าก่อนประกาศ NFP หากต่ำกว่าคาดมักหนุนราคาทองคำและบิทคอยน์",
+    ),
+    (
+        "unemployment rate",
+        "อัตราการว่างงานสหรัฐฯ (Unemployment Rate)",
+        "อัตราว่างงานที่สูงขึ้นเพิ่มโอกาสเฟดลดดอกเบี้ย มักเป็นแรงหนุนเชิงบวกต่อ XAUUSD และ BTC",
+    ),
+    (
+        "unemployment claims",
+        "ยอดผู้ขอรับสวัสดิการว่างงานรายสัปดาห์สหรัฐฯ (Jobless Claims)",
+        "ยอดผู้ขอรับสวัสดิการสูงกว่าคาดสะท้อนตลาดแรงงานชะลอตัว มักหนุนทองคำและกดดันดอลลาร์",
+    ),
+    (
+        "average hourly earnings",
+        "รายได้เฉลี่ยต่อชั่วโมงสหรัฐฯ (Average Hourly Earnings)",
+        "ค่าจ้างที่โตแรงเพิ่มความกังวลเงินเฟ้อ กดดันโอกาสลดดอกเบี้ยและราคาทองคำระยะสั้น",
+    ),
+    (
+        "federal funds rate",
+        "ประกาศอัตราดอกเบี้ยนโยบายเฟด (FOMC Rate Decision)",
+        "เหตุการณ์สำคัญสูงสุดของตลาดโลก การลดดอกเบี้ยหรือส่งสัญญาณผ่อนคลายหนุน XAUUSD และ BTC แรง",
+    ),
+    (
+        "fomc statement",
+        "แถลงการณ์นโยบายการเงินเฟด (FOMC Statement)",
+        "ตลาดจับตาโทนคำแถลง Dovish/Hawkish ซึ่งกำหนดทิศทางดอลลาร์ บอนด์ยีลด์ ทองคำ และคริปโต",
+    ),
+    (
+        "fomc press conference",
+        "การแถลงข่าวประธานเฟดหลังประชุม FOMC",
+        "ถ้อยแถลงสดมักสร้างความผันผวนสูงทั้งสองทิศทางให้กับ XAUUSD และ BTC ภายในไม่กี่นาที",
+    ),
+    (
+        "fomc meeting minutes",
+        "รายงานการประชุมเฟด (FOMC Minutes)",
+        "เปิดเผยมุมมองกรรมการเฟดต่อดอกเบี้ยและเงินเฟ้อ หากโน้มเอียงผ่อนคลายจะหนุนทองคำและ BTC",
+    ),
+    (
+        "powell speaks",
+        "สุนทรพจน์ประธานเฟด เจอโรม พาวเวลล์ (Fed Chair Powell)",
+        "คำพูดของประธานเฟดสามารถพลิกทิศทางตลาดทองคำและบิทคอยน์ได้ทันทีหากส่งสัญญาณดอกเบี้ยผิดจากคาด",
+    ),
+    (
+        "retail sales",
+        "ยอดค้าปลีกสหรัฐฯ (Retail Sales)",
+        "สะท้อนกำลังซื้อผู้บริโภค หากอ่อนแอกว่าคาดหนุนความหวังลดดอกเบี้ยและเป็นบวกต่อ XAUUSD",
+    ),
+    (
+        "gdp",
+        "ผลิตภัณฑ์มวลรวมในประเทศ (GDP)",
+        "ชี้วัดความแข็งแกร่งเศรษฐกิจ หากชะลอตัวกว่าคาดหนุนแรงซื้อสินทรัพย์ปลอดภัยอย่างทองคำ",
+    ),
+    (
+        "ism manufacturing pmi",
+        "ดัชนีผู้จัดการฝ่ายจัดซื้อภาคการผลิต (ISM Manufacturing PMI)",
+        "ค่าต่ำกว่า 50 สะท้อนภาคการผลิตหดตัว มักหนุนแรงซื้อทองคำในฐานะสินทรัพย์ปลอดภัย",
+    ),
+    (
+        "ism services pmi",
+        "ดัชนีผู้จัดการฝ่ายจัดซื้อภาคบริการ (ISM Services PMI)",
+        "ภาคบริการเป็นแกนหลักเศรษฐกิจสหรัฐฯ ตัวเลขสูงกว่าคาดหนุน USD แข็งค่าและกดดัน XAUUSD",
+    ),
+    (
+        "jolts job openings",
+        "ตำแหน่งงานเปิดรับสมัครใหม่สหรัฐฯ (JOLTS Job Openings)",
+        "สะท้อนความตึงตัวตลาดแรงงาน หากลดลงต่ำกว่าคาดมักหนุนทองคำและ BTC",
+    ),
+    (
+        "consumer confidence",
+        "ดัชนีความเชื่อมั่นผู้บริโภคสหรัฐฯ (CB Consumer Confidence)",
+        "ความเชื่อมั่นที่ลดลงสะท้อนความกังวลเศรษฐกิจ หนุนกระแสเข้าสินทรัพย์ปลอดภัย",
+    ),
+    (
+        "consumer sentiment",
+        "ดัชนีความเชื่อมั่นผู้บริโภคมหาวิทยาลัยมิชิแกน (UoM Sentiment)",
+        "ตลาดจับตาทั้งความเชื่อมั่นและคาดการณ์เงินเฟ้อระยะ 1-5 ปี ซึ่งกระทบ XAUUSD โดยตรง",
+    ),
+    (
+        "interest rate",
+        "การตัดสินใจอัตราดอกเบี้ยนโยบายธนาคารกลาง",
+        "การเปลี่ยนแปลงดอกเบี้ยธนาคารกลางหลักกระทบสภาพคล่องโลก ค่าเงิน USD ทองคำ และคริปโต",
+    ),
+    (
+        "monetary policy",
+        "แถลงการณ์นโยบายการเงินธนาคารกลาง",
+        "กำหนดทิศทางสภาพคล่องและค่าเงินหลัก ส่งผลทางอ้อมต่อ XAUUSD และ BTC",
+    ),
+]
+
+# Offline fallback financial phrase translations (EN -> TH) when live translation is unavailable
+OFFLINE_THAI_PHRASE_MAP: list[tuple[str, str]] = [
+    ("spot bitcoin etf", "กองทุน Spot Bitcoin ETF"),
+    ("bitcoin etf", "กองทุน Bitcoin ETF"),
+    ("all-time high", "จุดสูงสุดใหม่เป็นประวัติการณ์ (ATH)"),
+    ("record high", "ระดับสูงสุดเป็นประวัติการณ์"),
+    ("federal reserve", "ธนาคารกลางสหรัฐฯ (เฟด)"),
+    ("interest rate cuts", "การปรับลดอัตราดอกเบี้ย"),
+    ("interest rate cut", "การปรับลดอัตราดอกเบี้ย"),
+    ("rate cuts", "การลดดอกเบี้ย"),
+    ("rate cut", "การลดดอกเบี้ย"),
+    ("rate hikes", "การขึ้นดอกเบี้ย"),
+    ("rate hike", "การขึ้นดอกเบี้ย"),
+    ("safe-haven demand", "แรงซื้อสินทรัพย์ปลอดภัย"),
+    ("safe haven", "สินทรัพย์ปลอดภัย"),
+    ("central bank buying", "แรงซื้อสะสมจากธนาคารกลาง"),
+    ("central banks", "ธนาคารกลางทั่วโลก"),
+    ("institutional demand", "ความต้องการจากนักลงทุนสถาบัน"),
+    ("treasury yields", "อัตราผลตอบแทนพันธบัตรรัฐบาลสหรัฐฯ"),
+    ("us dollar", "ดอลลาร์สหรัฐฯ"),
+    ("stronger dollar", "ดอลลาร์สหรัฐฯ แข็งค่า"),
+    ("cpi inflation", "เงินเฟ้อ CPI"),
+    ("core cpi", "เงินเฟ้อพื้นฐาน Core CPI"),
+    ("cooling inflation", "เงินเฟ้อชะลอตัว"),
+    ("sticky inflation", "เงินเฟ้อทรงตัวระดับสูง"),
+    ("inflation", "เงินเฟ้อ"),
+    ("geopolitical tensions", "ความตึงเครียดทางภูมิรัฐศาสตร์"),
+    ("middle east", "ตะวันออกกลาง"),
+    ("selling pressure", "แรงเทขาย"),
+    ("etf inflows", "เงินทุนไหลเข้า ETF"),
+    ("etf outflows", "เงินทุนไหลออก ETF"),
+    ("inflows", "เงินทุนไหลเข้า"),
+    ("outflows", "เงินทุนไหลออก"),
+    ("liquidations", "การถูกล้างพอร์ต (Liquidation)"),
+    ("liquidation", "การถูกล้างพอร์ต"),
+    ("key resistance", "แนวต้านสำคัญ"),
+    ("support levels", "ระดับแนวรับ"),
+    ("spot gold", "ราคาทองคำสปอต"),
+    ("gold bullion", "ทองคำแท่ง"),
+    ("gold", "ทองคำ (XAUUSD)"),
+    ("bitcoin", "บิทคอยน์ (BTC)"),
+    ("crypto", "คริปโต"),
+    ("surges", "พุ่งขึ้นแรง"),
+    ("surge", "พุ่งขึ้นแรง"),
+    ("soars", "ทะยานขึ้น"),
+    ("rallies", "ปรับตัวขึ้น"),
+    ("rally", "ปรับตัวขึ้น"),
+    ("plunges", "ร่วงลงแรง"),
+    ("plunge", "ร่วงลงแรง"),
+    ("drops", "ปรับตัวลดลง"),
+    ("falls", "ปรับตัวลง"),
+    ("retreats", "ย่อตัวลง"),
+    ("holds steady", "ทรงตัว"),
+    ("consolidates", "แกว่งตัวออกข้างสะสมพลัง"),
+    ("selloff", "แรงเทขายหนัก"),
+    ("crackdown", "มาตรการคุมเข้ม"),
+    ("lawsuit", "คดีฟ้องร้อง"),
+    ("regulation", "กฎระเบียบกำกับดูแล"),
+    ("tariff", "กำแพงภาษีการค้า"),
+    ("hawkish", "ท่าทีคุมเข้มดอกเบี้ย (Hawkish)"),
+    ("dovish", "ท่าทีผ่อนคลายดอกเบี้ย (Dovish)"),
+    ("fomc", "FOMC"),
+    ("fed", "เฟด"),
+    ("sec", "ก.ล.ต. สหรัฐฯ (SEC)"),
+]

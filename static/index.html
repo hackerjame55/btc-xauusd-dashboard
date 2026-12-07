@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Institutional-grade Dark Trading Terminal Dashboard for BTC/USD and XAU/USD with Support/Resistance, 1-Day ML Forecast, Backtest, and News Sentiment." />
+  <title>Quant Terminal — BTC/USD &amp; XAU/USD Dashboard</title>
+
+  <!-- Google Fonts: Inter, Noto Sans Thai, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- Ambient Background Glows -->
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb ambient-orb-btc"></div>
+    <div class="ambient-orb ambient-orb-gold"></div>
+  </div>
+
+  <!-- Top Sticky Header Bar -->
+  <header class="terminal-header">
+    <div class="header-inner">
+      <!-- Brand + Live Status -->
+      <div class="header-brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <rect x="2" y="3" width="4" height="10" rx="1.2" fill="#10B981" />
+            <line x1="4" y1="1" x2="4" y2="16" stroke="#10B981" stroke-width="1.6" stroke-linecap="round" />
+            <rect x="10" y="7" width="4" height="12" rx="1.2" fill="#F7931A" />
+            <line x1="12" y1="4" x2="12" y2="22" stroke="#F7931A" stroke-width="1.6" stroke-linecap="round" />
+            <rect x="18" y="4" width="4" height="9" rx="1.2" fill="#F5B731" />
+            <line x1="20" y1="2" x2="20" y2="18" stroke="#F5B731" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <h1 class="brand-title">QUANT TERMINAL</h1>
+            <span id="live-status-pill" class="live-pill" title="สถานะการเชื่อมต่อข้อมูลสด">
+              <span class="pulse-dot" aria-hidden="true"></span>
+              <span id="live-status-text">LIVE</span>
+            </span>
+          </div>
+          <p class="brand-subtitle">BTC/USD &amp; XAU/USD · แนวรับ-แนวต้าน &amp; พยากรณ์ ML 1 วัน</p>
+        </div>
+      </div>
+
+      <!-- Asset Switcher Pills -->
+      <nav class="asset-switcher" aria-label="เลือกสินทรัพย์หลัก">
+        <button type="button" class="asset-pill is-active" data-asset-switch="BTC" aria-pressed="true">
+          <span class="asset-dot dot-btc" aria-hidden="true">₿</span>
+          <span class="asset-pill-label">BTC / USD</span>
+        </button>
+        <button type="button" class="asset-pill" data-asset-switch="XAUUSD" aria-pressed="false">
+          <span class="asset-dot dot-gold" aria-hidden="true">Au</span>
+          <span class="asset-pill-label">XAU / USD</span>
+        </button>
+      </nav>
+
+      <!-- Auto-Refresh Controls -->
+      <div class="header-controls">
+        <div class="last-updated-wrap" title="เวลาอัปเดตข้อมูลล่าสุด">
+          <span class="meta-label">อัปเดต</span>
+          <span id="header-updated-at" class="mono-num">--:--:--</span>
+        </div>
+
+        <div id="countdown-badge" class="countdown-badge" title="นับถอยหลังอัปเดตอัตโนมัติทุก 60 วินาที">
+          <span class="countdown-ring" aria-hidden="true"></span>
+          <span id="countdown-seconds" class="mono-num">60s</span>
+        </div>
+
+        <button type="button" id="btn-toggle-auto" class="ctrl-btn" title="หยุดชั่วคราวหรือทำงานต่อการอัปเดตอัตโนมัติ" aria-pressed="false">
+          <svg id="icon-pause" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <rect x="6" y="4" width="4" height="16" rx="1" />
+            <rect x="14" y="4" width="4" height="16" rx="1" />
+          </svg>
+          <svg id="icon-play" class="is-hidden" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <polygon points="6,4 20,12 6,20" />
+          </svg>
+          <span id="btn-toggle-auto-label">หยุดชั่วคราว</span>
+        </button>
+
+        <button type="button" id="btn-force-refresh" class="ctrl-btn ctrl-btn-primary" title="บังคับดึงข้อมูลล่าสุดจากแหล่งข้อมูลทันที">
+          <svg id="icon-refresh" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <polyline points="21 3 21 9 15 9" />
+          </svg>
+          <span>รีเฟรชทันที</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Error / Status Toast Banner -->
+  <div id="error-banner" class="error-banner is-hidden" role="alert" aria-live="polite">
+    <div class="error-banner-inner">
+      <div class="error-banner-content">
+        <span class="error-icon" aria-hidden="true">!</span>
+        <span id="error-banner-message">ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ข้อมูลได้</span>
+      </div>
+      <div class="error-banner-actions">
+        <button type="button" id="btn-error-retry" class="btn-mini">ลองใหม่</button>
+        <button type="button" id="btn-error-dismiss" class="btn-mini btn-mini-ghost" aria-label="ปิดการแจ้งเตือน">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Primary Page Navigation Tabs -->
+  <nav class="page-tabs-bar" aria-label="สลับหน้าการทำงานหลัก">
+    <div class="page-tabs-inner">
+      <div class="page-tabs-group" role="tablist">
+        <button type="button" id="tab-btn-market" class="page-tab-btn is-active" data-page-tab="market" role="tab" aria-selected="true" aria-controls="tab-panel-market">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+            <polyline points="16 7 22 7 22 13" />
+          </svg>
+          <span>ตลาด &amp; กราฟ (Market Terminal)</span>
+        </button>
+        <button type="button" id="tab-btn-news" class="page-tab-btn" data-page-tab="news" role="tab" aria-selected="false" aria-controls="tab-panel-news">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2" />
+            <path d="M18 14h-8" />
+            <path d="M15 18h-5" />
+            <path d="M10 6h8v4h-8V6Z" />
+          </svg>
+          <span>ข่าวสารภาษาไทย &amp; ForexFactory</span>
+          <span id="nav-high-impact-badge" class="nav-alert-badge mono-num is-hidden" title="จำนวนข่าวกล่องแดง High Impact จาก ForexFactory">0 กล่องแดง</span>
+          <span id="nav-news-count-badge" class="nav-count-badge mono-num">0</span>
+        </button>
+      </div>
+      <div class="page-tabs-hint">
+        <span class="th-lang-badge">TH · แปลข่าวไทยอัตโนมัติ</span>
+        <span class="ff-source-chip">ForexFactory Calendar (เวลาไทย ICT)</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Dashboard Container -->
+  <main class="terminal-main">
+    <!-- =================================================================== -->
+    <!-- TAB 1: MARKET TERMINAL (Overview + Chart + S/R + 1D ML Forecast)    -->
+    <!-- =================================================================== -->
+    <div id="tab-panel-market" class="page-tab-panel" role="tabpanel" aria-labelledby="tab-btn-market">
+    <!-- Section 1: Top Dual-Asset Overview Strip -->
+    <section class="overview-strip" aria-label="ภาพรวมราคาสินทรัพย์ BTC และ XAUUSD">
+      <!-- BTC Overview Card -->
+      <article id="overview-card-BTC" class="overview-card is-active" data-asset-card="BTC" role="button" tabindex="0" aria-label="ดูรายละเอียด BTC/USD">
+        <div class="skeleton-overlay" data-skeleton="overview-BTC">
+          <div class="sk-row"><div class="sk-box sk-w-40 sk-h-20"></div><div class="sk-box sk-w-25 sk-h-18"></div></div>
+          <div class="sk-row"><div class="sk-box sk-w-50 sk-h-34"></div><div class="sk-box sk-w-30 sk-h-22"></div></div>
+          <div class="sk-row"><div class="sk-box sk-w-30 sk-h-42"></div><div class="sk-box sk-w-30 sk-h-42"></div><div class="sk-box sk-w-30 sk-h-42"></div></div>
+        </div>
+        <div class="overview-card-body" id="overview-body-BTC"></div>
+      </article>
+
+      <!-- XAUUSD Overview Card -->
+      <article id="overview-card-XAUUSD" class="overview-card" data-asset-card="XAUUSD" role="button" tabindex="0" aria-label="ดูรายละเอียด XAU/USD">
+        <div class="skeleton-overlay" data-skeleton="overview-XAUUSD">
+          <div class="sk-row"><div class="sk-box sk-w-40 sk-h-20"></div><div class="sk-box sk-w-25 sk-h-18"></div></div>
+          <div class="sk-row"><div class="sk-box sk-w-50 sk-h-34"></div><div class="sk-box sk-w-30 sk-h-22"></div></div>
+          <div class="sk-row"><div class="sk-box sk-w-30 sk-h-42"></div><div class="sk-box sk-w-30 sk-h-42"></div><div class="sk-box sk-w-30 sk-h-42"></div></div>
+        </div>
+        <div class="overview-card-body" id="overview-body-XAUUSD"></div>
+      </article>
+    </section>
+
+    <!-- Section 2: Main 12-Col Workspace Grid -->
+    <section class="workspace-grid">
+      <!-- LEFT COLUMN (8 cols desktop) -->
+      <div class="workspace-left">
+        <!-- Interactive Candlestick Chart Card -->
+        <article class="panel-card chart-card">
+          <div class="panel-header chart-header">
+            <div class="chart-title-group">
+              <div class="chart-pair-row">
+                <span id="chart-asset-badge" class="asset-mini-badge badge-btc">BTC</span>
+                <h2 id="chart-title" class="panel-title">BTC / USD — กราฟแท่งเทียน</h2>
+                <span id="chart-source-pill" class="source-pill">--</span>
+              </div>
+              <div id="chart-ohlc-bar" class="ohlc-bar mono-num" aria-live="off">
+                <span class="ohlc-item">O <strong id="ohlc-o">--</strong></span>
+                <span class="ohlc-item">H <strong id="ohlc-h">--</strong></span>
+                <span class="ohlc-item">L <strong id="ohlc-l">--</strong></span>
+                <span class="ohlc-item">C <strong id="ohlc-c">--</strong></span>
+                <span class="ohlc-item">Vol <strong id="ohlc-v">--</strong></span>
+              </div>
+            </div>
+
+            <div class="chart-toolbar">
+              <!-- Timeframe Switcher -->
+              <div class="segmented-control" role="group" aria-label="เลือกไทม์เฟรมกราฟ">
+                <button type="button" class="seg-btn" data-tf="1h">1H</button>
+                <button type="button" class="seg-btn" data-tf="4h">4H</button>
+                <button type="button" class="seg-btn is-active" data-tf="1d">1D</button>
+              </div>
+
+              <!-- Layer Toggle Chips -->
+              <div class="layer-chips" role="group" aria-label="เปิดปิดชั้นข้อมูลบนกราฟ">
+                <button type="button" class="layer-chip is-active" data-layer="sr" aria-pressed="true">
+                  <span class="chip-dot chip-dot-sr"></span>
+                  <span>แนวรับ-แนวต้าน (S/R)</span>
+                </button>
+                <button type="button" class="layer-chip is-active" data-layer="ema" aria-pressed="true">
+                  <span class="chip-dot chip-dot-ema"></span>
+                  <span>EMA 20/50/200</span>
+                </button>
+                <button type="button" class="layer-chip is-active" data-layer="forecast" aria-pressed="true">
+                  <span class="chip-dot chip-dot-fc"></span>
+                  <span>Forecast Target</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Chart Legend Bar -->
+          <div class="chart-legend-bar">
+            <div class="legend-items">
+              <span class="legend-item"><i class="swatch swatch-ema20"></i>EMA 20</span>
+              <span class="legend-item"><i class="swatch swatch-ema50"></i>EMA 50</span>
+              <span class="legend-item"><i class="swatch swatch-ema200"></i>EMA 200</span>
+              <span class="legend-item"><i class="swatch swatch-res"></i>แนวต้าน (R1–R4)</span>
+              <span class="legend-item"><i class="swatch swatch-sup"></i>แนวรับ (S1–S4)</span>
+              <span class="legend-item"><i class="swatch swatch-fc"></i>Target +1D / P10–P90</span>
+            </div>
+            <span id="chart-fallback-note" class="chart-fallback-note is-hidden">โหมดกราฟสำรองออฟไลน์</span>
+          </div>
+
+          <!-- Chart Canvas Container -->
+          <div class="chart-stage">
+            <div id="tv-chart-container" class="tv-chart-container"></div>
+            <canvas id="fallback-chart-canvas" class="fallback-chart-canvas is-hidden" aria-label="กราฟแท่งเทียนโหมดสำรอง"></canvas>
+            <div id="chart-loading-overlay" class="panel-loading-overlay">
+              <div class="spinner" aria-hidden="true"></div>
+              <span>กำลังโหลดข้อมูลกราฟ...</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- Key Support & Resistance Matrix Card -->
+        <article class="panel-card sr-card">
+          <div class="panel-header">
+            <div class="panel-title-group">
+              <h2 class="panel-title">โครงสร้างแนวรับ-แนวต้านสำคัญ (Key S/R Matrix)</h2>
+              <span id="sr-subtitle" class="panel-subtitle">คำนวณจาก Swing Cluster, Pivot Points, EMA และโซนปริมาณซื้อขาย</span>
+            </div>
+            <span id="sr-timeframe-badge" class="micro-pill mono-num">TF: 1D</span>
+          </div>
+
+          <!-- Daily Pivot & EMA Strip -->
+          <div id="pivot-ema-strip" class="pivot-strip">
+            <div class="pivot-pill"><span class="pivot-key">Pivot (PP)</span><strong class="pivot-val mono-num">--</strong></div>
+            <div class="pivot-pill"><span class="pivot-key">ATR (14)</span><strong class="pivot-val mono-num">--</strong></div>
+            <div class="pivot-pill"><span class="pivot-key">EMA 20</span><strong class="pivot-val mono-num">--</strong></div>
+            <div class="pivot-pill"><span class="pivot-key">EMA 50</span><strong class="pivot-val mono-num">--</strong></div>
+            <div class="pivot-pill"><span class="pivot-key">EMA 200</span><strong class="pivot-val mono-num">--</strong></div>
+          </div>
+
+          <!-- Classic Pivot Sub-Row -->
+          <div id="classic-pivots-bar" class="classic-pivots-bar mono-num"></div>
+
+          <!-- Two Sub-Panels: Resistance & Support -->
+          <div class="sr-split-grid">
+            <div class="sr-subpanel sr-subpanel-res">
+              <div class="sr-subpanel-header">
+                <span class="sr-dot sr-dot-res"></span>
+                <h3>แนวต้าน (Resistance)</h3>
+                <span class="sr-hint">เรียงจากใกล้ราคาปัจจุบัน</span>
+              </div>
+              <div id="sr-resistance-list" class="sr-list">
+                <div class="sk-box sk-h-42"></div>
+                <div class="sk-box sk-h-42"></div>
+                <div class="sk-box sk-h-42"></div>
+              </div>
+            </div>
+
+            <div class="sr-subpanel sr-subpanel-sup">
+              <div class="sr-subpanel-header">
+                <span class="sr-dot sr-dot-sup"></span>
+                <h3>แนวรับ (Support)</h3>
+                <span class="sr-hint">เรียงจากใกล้ราคาปัจจุบัน</span>
+              </div>
+              <div id="sr-support-list" class="sr-list">
+                <div class="sk-box sk-h-42"></div>
+                <div class="sk-box sk-h-42"></div>
+                <div class="sk-box sk-h-42"></div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <!-- RIGHT COLUMN (4 cols desktop) -->
+      <div class="workspace-right">
+        <!-- 1-Day ML Forecast & Backtest Card -->
+        <article class="panel-card forecast-card">
+          <div class="panel-header">
+            <div class="panel-title-group">
+              <h2 class="panel-title">พยากรณ์ราคาพรุ่งนี้ (+1D ML Forecast)</h2>
+              <span id="forecast-generated-at" class="panel-subtitle">LightGBM Quantile + Ridge Ensemble</span>
+            </div>
+            <span id="forecast-direction-badge" class="dir-badge dir-neutral">--</span>
+          </div>
+
+          <div id="forecast-content" class="forecast-content">
+            <div class="sk-box sk-h-80"></div>
+            <div class="sk-box sk-h-56"></div>
+            <div class="sk-box sk-h-96"></div>
+          </div>
+        </article>
+
+        <!-- Compact Quick-Link Card to Dedicated News & ForexFactory Tab -->
+        <article class="panel-card teaser-news-card">
+          <div class="panel-header">
+            <div class="panel-title-group">
+              <h2 class="panel-title">ปฏิทิน ForexFactory &amp; ข่าวด่วน</h2>
+              <span class="panel-subtitle">สรุปข่าวกล่องแดงและอารมณ์ตลาดล่าสุด (ภาษาไทย)</span>
+            </div>
+            <button type="button" id="btn-jump-news-tab" class="btn-jump-news">
+              <span>เปิดหน้าข่าวเต็ม</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+          <div id="market-news-teaser" class="teaser-news-body">
+            <div class="sk-box sk-h-56"></div>
+          </div>
+        </article>
+      </div>
+    </section>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- TAB 2: DEDICATED THAI NEWS HUB & FOREXFACTORY ECONOMIC CALENDAR     -->
+    <!-- =================================================================== -->
+    <div id="tab-panel-news" class="page-tab-panel is-hidden" role="tabpanel" aria-labelledby="tab-btn-news">
+      <!-- Real-Time Buy / Sell Pressure Strip for BTC & XAUUSD -->
+      <section class="pressure-strip" aria-label="ค่าวัดแรงซื้อแรงขาย BTC และ XAUUSD">
+        <article id="pressure-card-BTC" class="panel-card pressure-card pressure-card-btc">
+          <div id="pressure-body-BTC" class="pressure-body">
+            <div class="sk-box sk-h-56"></div>
+          </div>
+        </article>
+        <article id="pressure-card-XAUUSD" class="panel-card pressure-card pressure-card-gold">
+          <div id="pressure-body-XAUUSD" class="pressure-body">
+            <div class="sk-box sk-h-56"></div>
+          </div>
+        </article>
+      </section>
+
+      <section class="news-workspace-grid">
+        <!-- LEFT COLUMN (5 cols desktop): ForexFactory Economic Calendar -->
+        <div class="news-workspace-left">
+          <article class="panel-card ff-calendar-card">
+            <div class="panel-header">
+              <div class="panel-title-group">
+                <div class="news-title-row">
+                  <h2 class="panel-title">ปฏิทินข่าวเศรษฐกิจ ForexFactory</h2>
+                  <span id="ff-fallback-badge" class="fallback-badge is-hidden" title="กำลังแสดงปฏิทินข่าวสำรอง">Fallback</span>
+                </div>
+                <span class="panel-subtitle">ข่าวสำคัญกระทบ USD, XAUUSD และ BTC (แสดงเวลาประเทศไทย UTC+7)</span>
+              </div>
+              <div class="ff-header-actions">
+                <span id="ff-high-count-pill" class="ff-high-pill mono-num">0 กล่องแดง</span>
+                <a href="https://www.forexfactory.com/calendar" target="_blank" rel="noopener noreferrer" class="micro-pill micro-link">ForexFactory ↗</a>
+              </div>
+            </div>
+
+            <!-- ForexFactory Filters -->
+            <div class="ff-filters" role="group" aria-label="กรองปฏิทินข่าว ForexFactory">
+              <button type="button" class="filter-tab is-active" data-ff-filter="ALL">ทั้งหมด</button>
+              <button type="button" class="filter-tab ff-tab-high" data-ff-filter="HIGH">กล่องแดง (High)</button>
+              <button type="button" class="filter-tab ff-tab-med" data-ff-filter="MEDIUM">กล่องส้ม (Medium)</button>
+              <button type="button" class="filter-tab" data-ff-filter="USD">USD เท่านั้น</button>
+            </div>
+
+            <!-- ForexFactory Calendar List -->
+            <div id="ff-calendar-list" class="ff-calendar-list" aria-live="polite">
+              <div class="sk-box sk-h-80"></div>
+              <div class="sk-box sk-h-80"></div>
+              <div class="sk-box sk-h-80"></div>
+            </div>
+          </article>
+        </div>
+
+        <!-- RIGHT COLUMN (7 cols desktop): Thai Financial News & Sentiment Hub -->
+        <div class="news-workspace-right">
+          <article class="panel-card news-card news-card-full">
+            <div class="panel-header">
+              <div class="panel-title-group">
+                <div class="news-title-row">
+                  <h2 class="panel-title">ศูนย์ข่าวสารตลาดภาษาไทย &amp; Sentiment Hub</h2>
+                  <span id="news-fallback-badge" class="fallback-badge is-hidden" title="กำลังแสดงข้อมูลข่าวสำรอง">Fallback</span>
+                </div>
+                <span id="news-count-subtitle" class="panel-subtitle">รวมข่าวคริปโต ทองคำ เศรษฐกิจมหภาค และ ForexFactory แปลเป็นภาษาไทย</span>
+              </div>
+              <div class="news-header-right">
+                <button type="button" id="btn-toggle-en-title" class="ctrl-btn btn-en-toggle" aria-pressed="false" title="แสดงหรือซ่อนหัวข้อข่าวภาษาอังกฤษต้นฉบับ">
+                  <span>แสดงหัวข้อ EN</span>
+                </button>
+                <span id="news-total-pill" class="micro-pill mono-num">0 ข่าว</span>
+              </div>
+            </div>
+
+            <!-- Sentiment Meter -->
+            <div id="news-sentiment-meter" class="sentiment-meter-box">
+              <div class="sentiment-meter-head">
+                <span class="meta-label">ดัชนีอารมณ์ข่าว (<span id="sentiment-scope-label">ALL</span>)</span>
+                <div class="sentiment-score-wrap">
+                  <strong id="sentiment-score-value" class="mono-num">0</strong>
+                  <span id="sentiment-label-pill" class="dir-badge dir-neutral">Neutral</span>
+                </div>
+              </div>
+              <div class="sentiment-bar-track" aria-label="มาตรวัดอารมณ์ข่าวจาก -100 ถึง +100">
+                <div class="sentiment-bar-center"></div>
+                <div id="sentiment-bar-fill" class="sentiment-bar-fill"></div>
+                <div id="sentiment-bar-marker" class="sentiment-bar-marker" style="left: 50%;"></div>
+              </div>
+              <div class="sentiment-scale-labels mono-num">
+                <span>-100 Bearish</span>
+                <span>0 Neutral</span>
+                <span>+100 Bullish</span>
+              </div>
+              <div class="sentiment-counts-row">
+                <span class="sc-pill sc-bull">Bullish <strong id="sc-bull-count" class="mono-num">0</strong></span>
+                <span class="sc-pill sc-neut">Neutral <strong id="sc-neut-count" class="mono-num">0</strong></span>
+                <span class="sc-pill sc-bear">Bearish <strong id="sc-bear-count" class="mono-num">0</strong></span>
+              </div>
+            </div>
+
+            <!-- Filter Bars -->
+            <div class="news-filters">
+              <div class="filter-row" role="group" aria-label="กรองข่าวตามสินทรัพย์">
+                <button type="button" class="filter-tab is-active" data-news-asset="ALL">ทั้งหมด</button>
+                <button type="button" class="filter-tab" data-news-asset="BTC">BTC</button>
+                <button type="button" class="filter-tab" data-news-asset="XAUUSD">XAUUSD</button>
+                <button type="button" class="filter-tab" data-news-asset="MACRO">MACRO</button>
+                <button type="button" class="filter-tab" data-news-asset="FOREXFACTORY">ForexFactory</button>
+              </div>
+              <div class="filter-row filter-row-sentiment" role="group" aria-label="กรองข่าวตามอารมณ์ตลาด">
+                <button type="button" class="filter-pill is-active" data-news-sentiment="ALL">ทั้งหมด</button>
+                <button type="button" class="filter-pill pill-bull" data-news-sentiment="Bullish">Bullish</button>
+                <button type="button" class="filter-pill pill-bear" data-news-sentiment="Bearish">Bearish</button>
+                <button type="button" class="filter-pill pill-neut" data-news-sentiment="Neutral">Neutral</button>
+              </div>
+            </div>
+
+            <!-- Scrollable News Feed -->
+            <div id="news-feed-list" class="news-feed-list news-feed-list-tall" aria-live="polite">
+              <div class="sk-box sk-h-80"></div>
+              <div class="sk-box sk-h-80"></div>
+              <div class="sk-box sk-h-80"></div>
+            </div>
+          </article>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="terminal-footer">
+    <div class="footer-inner">
+      <span>Quant Terminal · BTC/USD &amp; XAU/USD Analytics</span>
+      <span>ข้อมูลและโมเดลพยากรณ์มีไว้เพื่อการศึกษาและวิเคราะห์เชิงสถิติเท่านั้น ไม่ใช่คำแนะนำในการลงทุน</span>
+    </div>
+  </footer>
+
+  <!-- TradingView Lightweight Charts v4.2.0 CDN (graceful offline fallback built into app.js) -->
+  <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
