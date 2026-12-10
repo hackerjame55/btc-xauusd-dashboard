@@ -612,13 +612,317 @@ def _is_relevant_ff_event(country: str, impact: str) -> bool:
     return False
 
 
+_FF_NUMBER_RE = re.compile(r"([+-]?\d+(?:\.\d+)?)\s*([KMBT%])?", re.IGNORECASE)
+_INVERSE_USD_KEYWORDS: tuple[str, ...] = (
+    "unemployment claims",
+    "jobless claims",
+    "continuing claims",
+    "unemployment rate",
+    "job cuts",
+)
+
+
+def _parse_ff_number(raw: Any) -> Optional[float]:
+    """Parse ForexFactory numeric string (e.g. '2.7%', '218K', '-0.3%', '1.2M') to float."""
+    text = str(raw or "").replace(",", "").strip()
+    if not text:
+        return None
+    m = _FF_NUMBER_RE.search(text)
+    if not m:
+        return None
+    try:
+        val = float(m.group(1))
+    except ValueError:
+        return None
+    suffix = (m.group(2) or "").upper()
+    mult = {"K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12}.get(suffix, 1.0)
+    return val * mult
+
+
+def _higher_is_bullish_for_gold_btc(title_en: str, country: str) -> bool:
+    """Return True if a higher-than-expected figure is typically Bullish for XAUUSD & BTC."""
+    low = (title_en or "").strip().lower()
+    ccy = (country or "USD").strip().upper()
+    is_inverse = any(k in low for k in _INVERSE_USD_KEYWORDS)
+    if ccy == "USD":
+        # Stronger US inflation/jobs/rates -> stronger USD -> Bearish XAUUSD & BTC
+        # Higher US unemployment/jobless claims -> weaker USD -> Bullish XAUUSD & BTC
+        return is_inverse
+    if ccy == "CNY":
+        # Stronger China data generally boosts physical gold & global risk appetite
+        return not is_inverse
+    # For EUR/GBP/JPY/CHF/AUD/CAD, stronger non-USD currency weakens DXY -> mildly Bullish XAUUSD/BTC
+    return not is_inverse
+
+
+def evaluate_forexfactory_event(
+    event: dict[str, Any],
+    now_utc: Optional[datetime] = None,
+) -> dict[str, Any]:
+    """Evaluate a ForexFactory event's numeric release (Actual vs Forecast / Forecast vs Previous)
+    into a Bullish/Bearish/Neutral impact assessment for XAUUSD & BTC."""
+    ref_utc = now_utc or datetime.now(timezone.utc)
+    now_ict_date = ref_utc.astimezone(_ICT_TZ).date()
+
+    event_ts = int(event.get("event_ts") or 0)
+    ev_dt_ict = datetime.fromtimestamp(event_ts, tz=timezone.utc).astimezone(_ICT_TZ)
+    is_today = ev_dt_ict.date() == now_ict_date
+
+    title_en = str(event.get("title_en") or "")
+    country = str(event.get("country") or "USD").upper()
+    impact = str(event.get("impact") or "Medium")
+    actual_str = str(event.get("actual") or "").strip()
+    forecast_str = str(event.get("forecast") or "").strip()
+    previous_str = str(event.get("previous") or "").strip()
+
+    actual_num = _parse_ff_number(actual_str)
+    forecast_num = _parse_ff_number(forecast_str)
+    previous_num = _parse_ff_number(previous_str)
+
+    higher_is_bull = _higher_is_bullish_for_gold_btc(title_en, country)
+    is_high = impact == "High"
+
+    sentiment = "Neutral"
+    score = 0.0
+    mode = "pending"
+    summary_th = ""
+
+    if actual_num is not None and (forecast_num is not None or previous_num is not None):
+        mode = "actual_vs_forecast"
+        bench = forecast_num if forecast_num is not None else previous_num
+        assert bench is not None
+        bench_text = f"คาดการณ์ {forecast_str}" if forecast_num is not None else f"ครั้งก่อน {previous_str}"
+        prev_suffix = f", ครั้งก่อน {previous_str}" if (forecast_num is not None and previous_str) else ""
+        diff = actual_num - bench
+        eps = max(1e-6, abs(bench) * 0.005)
+
+        if abs(diff) <= eps:
+            sentiment = "Neutral"
+            score = 0.0
+            summary_th = (
+                f"ประกาศจริง {actual_str} (ตรงตาม{bench_text}{prev_suffix}) "
+                "→ ตลาดรับรู้ตามคาด แนวโน้มทรงตัว (Neutral) สำหรับ XAUUSD และ BTC"
+            )
+        else:
+            is_higher = diff > 0
+            is_bullish = is_higher if higher_is_bull else (not is_higher)
+            rel = min(1.0, abs(diff) / max(abs(bench), 1.0))
+            base_mag = 0.52 if is_high else 0.30
+            mag = min(0.85, base_mag + 0.30 * rel)
+            sentiment = "Bullish" if is_bullish else "Bearish"
+            score = round(mag if is_bullish else -mag, 3)
+
+            cmp_word = "สูงกว่าคาด" if is_higher else "ต่ำกว่าคาด"
+            if country == "USD":
+                usd_effect = "กดดัน USD อ่อนค่า" if is_bullish else "หนุน USD แข็งค่า"
+            else:
+                usd_effect = f"หนุนสภาพคล่อง/กดดันดอลลาร์ ({country})" if is_bullish else f"กดดันสินทรัพย์เสี่ยง ({country})"
+            dir_th = "สัญญาณบวก (Bullish) ต่อ XAUUSD และ BTC" if is_bullish else "แรงกดดัน (Bearish) ต่อ XAUUSD และ BTC"
+            summary_th = (
+                f"ประกาศจริง {actual_str} ({cmp_word}จาก{bench_text}{prev_suffix}) "
+                f"→ {usd_effect} ประเมินเป็น{dir_th}"
+            )
+    elif forecast_num is not None and previous_num is not None:
+        mode = "forecast_vs_previous"
+        diff = forecast_num - previous_num
+        eps = max(1e-6, abs(previous_num) * 0.005)
+        time_hint = ev_dt_ict.strftime("%H:%M น.") if is_today else str(event.get("time_th") or "")
+
+        if abs(diff) <= eps:
+            sentiment = "Neutral"
+            score = 0.0
+            summary_th = (
+                f"รอประกาศ {time_hint} · คาดการณ์ {forecast_str} (ทรงตัวเท่าครั้งก่อน {previous_str}) "
+                "→ ตลาดรอดูตัวเลขจริงเทียบคาดการณ์เพื่อเลือกทิศทาง XAUUSD และ BTC"
+            )
+        else:
+            is_higher = diff > 0
+            is_bullish = is_higher if higher_is_bull else (not is_higher)
+            base_mag = 0.30 if is_high else 0.18
+            sentiment = "Bullish" if is_bullish else "Bearish"
+            score = round(base_mag if is_bullish else -base_mag, 3)
+
+            trend_word = "คาดปรับเพิ่มขึ้น" if is_higher else "คาดชะลอตัวลง"
+            dir_th = "ประเมินเบื้องต้นเชิงบวก (Bullish) ต่อ XAUUSD และ BTC" if is_bullish else "ประเมินเบื้องต้นเชิงกดดัน (Bearish) ต่อ XAUUSD และ BTC"
+            summary_th = (
+                f"รอประกาศ {time_hint} · คาดการณ์ {forecast_str} เทียบครั้งก่อน {previous_str} ({trend_word}) "
+                f"→ {dir_th}"
+            )
+    else:
+        mode = "pending"
+        sentiment = "Neutral"
+        score = 0.0
+        time_hint = ev_dt_ict.strftime("%H:%M น.") if is_today else str(event.get("time_th") or "")
+        summary_th = (
+            f"กำหนดการ {time_hint} · ไม่มีตัวเลขคาดการณ์ (เน้นถ้อยแถลง/นโยบาย) "
+            "→ จับตาโทนคำแถลง Dovish/Hawkish ซึ่งมักทำให้ XAUUSD และ BTC ผันผวนแรง"
+        )
+
+    enriched = dict(event)
+    enriched["actual"] = actual_str
+    enriched["is_today"] = is_today
+    enriched["evaluation_sentiment"] = sentiment
+    enriched["evaluation_score"] = score
+    enriched["evaluation_mode"] = mode
+    enriched["evaluation_summary_th"] = summary_th
+    return enriched
+
+
+def build_today_ff_news_items(calendar_events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Convert today's ForexFactory economic events into evaluated Thai NewsItems for the Sentiment Hub."""
+    today_events = [ev for ev in calendar_events if ev.get("is_today")]
+    items: list[dict[str, Any]] = []
+    now_ts = int(time.time())
+
+    for ev in today_events:
+        actual = str(ev.get("actual") or "").strip()
+        forecast = str(ev.get("forecast") or "").strip()
+        previous = str(ev.get("previous") or "").strip()
+        mode = str(ev.get("evaluation_mode") or "pending")
+        title_th = str(ev.get("title") or ev.get("title_en") or "")
+        title_en = str(ev.get("title_en") or "")
+
+        if actual:
+            nums = f"จริง {actual}" + (f" vs คาด {forecast}" if forecast else (f" vs ก่อน {previous}" if previous else ""))
+            headline = f"[ตัวเลขวันนี้ · ประกาศแล้ว] {title_th} ({nums})"
+            headline_en = f"[Today Actual] {title_en} (Actual: {actual}, Forecast: {forecast or '—'}, Prev: {previous or '—'})"
+        elif forecast:
+            nums = f"คาด {forecast}" + (f" vs ก่อน {previous}" if previous else "")
+            headline = f"[ตัวเลขวันนี้ · รอประกาศ] {title_th} ({nums})"
+            headline_en = f"[Today Forecast] {title_en} (Forecast: {forecast}, Prev: {previous or '—'})"
+        else:
+            headline = f"[ข่าวสำคัญวันนี้] {title_th}"
+            headline_en = f"[Today Event] {title_en}"
+
+        _, impact_tags = extract_tags(title_en, "", default_asset="FOREXFACTORY")
+        if "TODAY DATA" not in impact_tags:
+            impact_tags.insert(0, "TODAY DATA")
+
+        asset_tags: list[str] = []
+        for sym in ev.get("affected_assets") or ["XAUUSD", "BTC"]:
+            up = str(sym).upper()
+            if up not in asset_tags:
+                asset_tags.append(up)
+        for extra in ("MACRO", "FOREXFACTORY"):
+            if extra not in asset_tags:
+                asset_tags.append(extra)
+        # Canonical ordering matching _ASSET_ORDER
+        asset_tags = [a for a in _ASSET_ORDER if a in asset_tags]
+
+        ev_ts = int(ev.get("event_ts") or now_ts)
+        # Keep today's ForexFactory evaluations prominent near the top of the feed
+        pub_ts = min(ev_ts, now_ts) if actual else now_ts
+        pub_iso = datetime.fromtimestamp(pub_ts, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+        items.append(
+            {
+                "id": f"ff-today-{ev['id']}",
+                "title": headline,
+                "title_en": headline_en,
+                "url": ev.get("url") or FOREXFACTORY_CALENDAR_WEB_URL,
+                "source": "ForexFactory (ตัวเลขวันนี้)",
+                "published_at": pub_iso,
+                "published_ts": pub_ts,
+                "asset_tags": asset_tags,
+                "sentiment": str(ev.get("evaluation_sentiment") or "Neutral"),
+                "sentiment_score": float(ev.get("evaluation_score") or 0.0),
+                "impact_tags": impact_tags,
+                "summary": str(ev.get("evaluation_summary_th") or ev.get("impact_note_th") or ""),
+                "is_translated": True,
+                "ff_metrics": {
+                    "country": ev.get("country") or "USD",
+                    "impact": ev.get("impact") or "Medium",
+                    "impact_th": ev.get("impact_th") or "",
+                    "actual": actual,
+                    "forecast": forecast,
+                    "previous": previous,
+                    "time_th": ev.get("time_th") or "",
+                    "evaluation_mode": mode,
+                    "is_today": True,
+                },
+            }
+        )
+
+    return items
+
+
+def compute_today_ff_summary(calendar_events: list[dict[str, Any]]) -> dict[str, Any]:
+    """Summarize numeric macro evaluation across today's ForexFactory releases (ICT date)."""
+    now_ict = datetime.now(_ICT_TZ)
+    date_th = f"{_THAI_WEEKDAYS[now_ict.weekday()]} {now_ict.day} {_THAI_MONTHS[now_ict.month]}"
+    today_events = [ev for ev in calendar_events if ev.get("is_today")]
+    total = len(today_events)
+    released = sum(1 for ev in today_events if str(ev.get("actual") or "").strip())
+    upcoming = total - released
+    high_today = sum(1 for ev in today_events if ev.get("impact") == "High")
+    bull = sum(1 for ev in today_events if ev.get("evaluation_sentiment") == "Bullish")
+    bear = sum(1 for ev in today_events if ev.get("evaluation_sentiment") == "Bearish")
+    neut = total - bull - bear
+
+    if total == 0:
+        return {
+            "date_th": date_th,
+            "total": 0,
+            "released_count": 0,
+            "upcoming_count": 0,
+            "high_impact_today": 0,
+            "bullish": 0,
+            "bearish": 0,
+            "neutral": 0,
+            "score": 0.0,
+            "label": "Neutral",
+            "summary_th": f"วันนี้ ({date_th}) ไม่มีข่าวเศรษฐกิจระดับ High/Medium จาก ForexFactory (ใช้ข่าวตลาดทั่วไปในการประเมิน)",
+        }
+
+    # Weight actual releases 1.5x compared to pre-release forecasts
+    w_sum = 0.0
+    v_sum = 0.0
+    for ev in today_events:
+        w = 1.5 if str(ev.get("actual") or "").strip() else 1.0
+        if ev.get("impact") == "High":
+            w *= 1.3
+        v_sum += w * float(ev.get("evaluation_score") or 0.0)
+        w_sum += w
+
+    score = round(max(-100.0, min(100.0, (v_sum / max(w_sum, 1e-6)) * 100.0)), 1)
+    if score >= 12.0:
+        label = "Bullish"
+        verdict = "ภาพรวมตัวเลขวันนี้หนุนฝั่งซื้อ (Bullish) ต่อ XAUUSD และ BTC"
+    elif score <= -12.0:
+        label = "Bearish"
+        verdict = "ภาพรวมตัวเลขวันนี้กดดันฝั่งขาย (Bearish) ต่อ XAUUSD และ BTC"
+    else:
+        label = "Neutral"
+        verdict = "ภาพรวมตัวเลขวันนี้ผสมผสาน/ทรงตัว (Neutral) รอความชัดเจนหลังประกาศ"
+
+    summary_th = (
+        f"วันนี้ ({date_th}) มี {total} ข่าวเศรษฐกิจ ForexFactory "
+        f"(ประกาศแล้ว {released} · รอประกาศ {upcoming}) — {verdict}"
+    )
+
+    return {
+        "date_th": date_th,
+        "total": total,
+        "released_count": released,
+        "upcoming_count": upcoming,
+        "high_impact_today": high_today,
+        "bullish": bull,
+        "bearish": bear,
+        "neutral": neut,
+        "score": score,
+        "label": label,
+        "summary_th": summary_th,
+    }
+
+
 def parse_forexfactory_json(raw_events: Any) -> list[dict[str, Any]]:
-    """Parse Faireconomy/ForexFactory weekly JSON calendar feed into normalized Thai events."""
+    """Parse Faireconomy/ForexFactory weekly JSON calendar feed into normalized & evaluated Thai events."""
     if not isinstance(raw_events, list):
         return []
 
     events: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
+    now_utc = datetime.now(timezone.utc)
 
     for row in raw_events:
         if not isinstance(row, dict):
@@ -641,24 +945,24 @@ def parse_forexfactory_json(raw_events: Any) -> list[dict[str, Any]]:
             continue
         seen_ids.add(ev_id)
 
-        events.append(
-            {
-                "id": ev_id,
-                "title": title_th,
-                "title_en": title_en,
-                "country": country or "USD",
-                "impact": impact,
-                "impact_th": _IMPACT_TH_MAP.get(impact, impact),
-                "event_at": event_at,
-                "event_ts": event_ts,
-                "time_th": time_th,
-                "forecast": str(row.get("forecast") or "").strip(),
-                "previous": str(row.get("previous") or "").strip(),
-                "affected_assets": affected_assets,
-                "impact_note_th": impact_note_th,
-                "url": FOREXFACTORY_CALENDAR_WEB_URL,
-            }
-        )
+        base_ev = {
+            "id": ev_id,
+            "title": title_th,
+            "title_en": title_en,
+            "country": country or "USD",
+            "impact": impact,
+            "impact_th": _IMPACT_TH_MAP.get(impact, impact),
+            "event_at": event_at,
+            "event_ts": event_ts,
+            "time_th": time_th,
+            "actual": str(row.get("actual") or "").strip(),
+            "forecast": str(row.get("forecast") or "").strip(),
+            "previous": str(row.get("previous") or "").strip(),
+            "affected_assets": affected_assets,
+            "impact_note_th": impact_note_th,
+            "url": FOREXFACTORY_CALENDAR_WEB_URL,
+        }
+        events.append(evaluate_forexfactory_event(base_ev, now_utc=now_utc))
 
     events.sort(key=lambda e: int(e["event_ts"]))
     return events
@@ -704,6 +1008,7 @@ def parse_forexfactory_xml(xml_content: str) -> list[dict[str, Any]]:
                 "country": row.get("country", ""),
                 "impact": row.get("impact", ""),
                 "date": iso_date,
+                "actual": row.get("actual", ""),
                 "forecast": row.get("forecast", ""),
                 "previous": row.get("previous", ""),
             }
@@ -713,44 +1018,48 @@ def parse_forexfactory_xml(xml_content: str) -> list[dict[str, Any]]:
 
 
 def _build_fallback_calendar() -> list[dict[str, Any]]:
-    """Curated realistic ForexFactory High/Medium impact USD economic events when offline."""
-    now_utc = datetime.now(timezone.utc).replace(minute=30, second=0, microsecond=0)
-    # Schedule realistic upcoming times over the next 5 days
+    """Curated realistic ForexFactory High/Medium impact USD economic events (including today ICT)."""
+    now_utc = datetime.now(timezone.utc)
+    now_ict = now_utc.astimezone(_ICT_TZ)
+    today_start_ict = now_ict.replace(hour=0, minute=0, second=0, microsecond=0)
+
+    # Tuple: (title_en, ccy, impact, day_offset, hour_ict, min_ict, actual, forecast, previous)
     schedule = [
-        ("Core CPI m/m", "USD", "High", 6, "0.3%", "0.3%"),
-        ("CPI y/y", "USD", "High", 6, "2.7%", "2.6%"),
-        ("Unemployment Claims", "USD", "Medium", 24, "218K", "215K"),
-        ("Core PPI m/m", "USD", "High", 30, "0.2%", "0.3%"),
-        ("Federal Funds Rate", "USD", "High", 54, "4.50%", "4.75%"),
-        ("FOMC Press Conference", "USD", "High", 55, "", ""),
-        ("Non-Farm Employment Change", "USD", "High", 78, "185K", "192K"),
-        ("ISM Services PMI", "USD", "Medium", 102, "53.2", "52.8"),
+        ("Unemployment Claims", "USD", "Medium", 0, 19, 30, "224K", "218K", "215K"),
+        ("Core CPI m/m", "USD", "High", 0, 20, 30, "0.2%", "0.3%", "0.3%"),
+        ("CPI y/y", "USD", "High", 0, 20, 30, "", "2.7%", "2.6%"),
+        ("Core PPI m/m", "USD", "High", 1, 20, 30, "", "0.2%", "0.3%"),
+        ("Federal Funds Rate", "USD", "High", 2, 2, 0, "", "4.50%", "4.75%"),
+        ("FOMC Press Conference", "USD", "High", 2, 2, 30, "", "", ""),
+        ("Non-Farm Employment Change", "USD", "High", 3, 20, 30, "", "185K", "192K"),
+        ("ISM Services PMI", "USD", "Medium", 4, 22, 0, "", "53.2", "52.8"),
     ]
 
     events: list[dict[str, Any]] = []
-    for title_en, ccy, impact, offset_hours, forecast, previous in schedule:
-        dt_utc = now_utc + timedelta(hours=offset_hours)
+    for title_en, ccy, impact, day_off, hr, mn, actual, forecast, previous in schedule:
+        dt_ict = today_start_ict + timedelta(days=day_off, hours=hr, minutes=mn)
+        dt_utc = dt_ict.astimezone(timezone.utc)
         event_ts = int(dt_utc.timestamp())
         event_at = dt_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
         title_th, note_th, affected = _localize_forexfactory_event(title_en, ccy, impact)
-        events.append(
-            {
-                "id": _make_item_id(f"ff-fb-{title_en}", title_en),
-                "title": title_th,
-                "title_en": title_en,
-                "country": ccy,
-                "impact": impact,
-                "impact_th": _IMPACT_TH_MAP.get(impact, impact),
-                "event_at": event_at,
-                "event_ts": event_ts,
-                "time_th": format_thai_ict_time(dt_utc),
-                "forecast": forecast,
-                "previous": previous,
-                "affected_assets": affected,
-                "impact_note_th": note_th,
-                "url": FOREXFACTORY_CALENDAR_WEB_URL,
-            }
-        )
+        base_ev = {
+            "id": _make_item_id(f"ff-fb-{title_en}", title_en),
+            "title": title_th,
+            "title_en": title_en,
+            "country": ccy,
+            "impact": impact,
+            "impact_th": _IMPACT_TH_MAP.get(impact, impact),
+            "event_at": event_at,
+            "event_ts": event_ts,
+            "time_th": format_thai_ict_time(dt_utc),
+            "actual": actual,
+            "forecast": forecast,
+            "previous": previous,
+            "affected_assets": affected,
+            "impact_note_th": note_th,
+            "url": FOREXFACTORY_CALENDAR_WEB_URL,
+        }
+        events.append(evaluate_forexfactory_event(base_ev, now_utc=now_utc))
 
     events.sort(key=lambda e: int(e["event_ts"]))
     return events
@@ -1229,12 +1538,18 @@ def get_news(
     sentiment: str = "ALL",
     force_refresh: bool = False,
 ) -> dict[str, Any]:
-    """Fetch, analyze, localize to Thai, cache, and filter BTC / XAUUSD / Macro / ForexFactory news."""
+    """Fetch, analyze, localize to Thai, integrate today's ForexFactory numeric evaluations,
+    cache, and filter BTC / XAUUSD / Macro / ForexFactory news."""
     with ThreadPoolExecutor(max_workers=2) as pool:
         news_fut = pool.submit(_fetch_all_news, force_refresh)
         cal_fut = pool.submit(_fetch_forexfactory_calendar, force_refresh)
-        all_items, is_fallback, updated_at = news_fut.result()
+        rss_items, is_fallback, updated_at = news_fut.result()
         calendar_events, calendar_is_fallback, _ = cal_fut.result()
+
+    # Evaluate and inject today's ForexFactory economic numbers directly into the Sentiment Hub
+    today_ff_items = build_today_ff_news_items(calendar_events)
+    today_ff_summary = compute_today_ff_summary(calendar_events)
+    all_items = today_ff_items + list(rss_items)
 
     sentiment_summary = _compute_sentiment_summary(all_items)
 
@@ -1255,6 +1570,7 @@ def get_news(
         "items": filtered,
         "sentiment_summary": sentiment_summary,
         "economic_calendar": calendar_events,
+        "today_ff_summary": today_ff_summary,
         "high_impact_count": high_impact_count,
         "calendar_is_fallback": calendar_is_fallback,
         "is_fallback": is_fallback,
