@@ -1741,6 +1741,7 @@
     const f = state.ffFilter || 'ALL';
     const filtered = allEvents.filter(function (ev) {
       if (!ev) return false;
+      if (f === 'TODAY') return Boolean(ev.is_today);
       if (f === 'HIGH') return String(ev.impact || '').toUpperCase() === 'HIGH';
       if (f === 'MEDIUM') return String(ev.impact || '').toUpperCase() === 'MEDIUM';
       if (f === 'USD') return String(ev.country || '').toUpperCase() === 'USD';
@@ -1751,7 +1752,10 @@
       listEl.appendChild(
         el('div', {
           className: 'empty-state',
-          text: 'ไม่พบเหตุการณ์เศรษฐกิจจาก ForexFactory ที่ตรงกับตัวกรองในสัปดาห์นี้',
+          text:
+            f === 'TODAY'
+              ? 'วันนี้ไม่มีเหตุการณ์เศรษฐกิจระดับ High/Medium จาก ForexFactory (ลองกดดู "ทั้งหมด" สำหรับทั้งสัปดาห์)'
+              : 'ไม่พบเหตุการณ์เศรษฐกิจจาก ForexFactory ที่ตรงกับตัวกรองในสัปดาห์นี้',
         })
       );
       return;
@@ -1772,11 +1776,16 @@
             ? 'ff-impact-badge ff-impact-medium'
             : 'ff-impact-badge ff-impact-low';
       const impIcon = impUp === 'HIGH' ? '● ' : impUp === 'MEDIUM' ? '◐ ' : '○ ';
+      const evalDir = normalizeDirection(ev.evaluation_sentiment || 'Neutral');
 
       const badgeChildren = [
         el('span', { className: impBadgeCls, text: impIcon + (ev.impact_th || ev.impact || 'Impact') }),
         el('span', { className: 'ff-ccy-pill', text: String(ev.country || 'USD') }),
       ];
+
+      if (ev.is_today) {
+        badgeChildren.push(el('span', { className: 'ff-today-pill', text: 'วันนี้' }));
+      }
 
       const affected = Array.isArray(ev.affected_assets) ? ev.affected_assets : [];
       affected.forEach(function (sym) {
@@ -1790,34 +1799,105 @@
           el('div', { className: 'ff-event-badges' }, badgeChildren),
           el('span', { className: 'ff-event-time mono-num', text: ev.time_th || ev.event_at || '--' }),
         ]),
-        el('h3', { className: 'ff-event-title', text: ev.title || ev.title_en || '(ไม่ระบุเหตุการณ์)' }),
+        el('div', { className: 'ff-eval-row' }, [
+          el('h3', { className: 'ff-event-title', text: ev.title || ev.title_en || '(ไม่ระบุเหตุการณ์)' }),
+          el('span', {
+            className: 'dir-badge ' + evalDir.cls,
+            title: 'ผลประเมินตัวเลขต่อ XAUUSD & BTC',
+            text: evalDir.arrow + ' ' + evalDir.label,
+          }),
+        ]),
       ];
 
       if (ev.title_en && ev.title_en !== ev.title) {
         cardNodes.push(el('div', { className: 'ff-event-title-en', text: ev.title_en }));
       }
 
-      if (ev.forecast || ev.previous) {
-        cardNodes.push(
-          el('div', { className: 'ff-event-numbers mono-num' }, [
+      if (ev.actual || ev.forecast || ev.previous) {
+        const actualCls =
+          ev.evaluation_sentiment === 'Bullish'
+            ? 'ff-actual-bull'
+            : ev.evaluation_sentiment === 'Bearish'
+              ? 'ff-actual-bear'
+              : '';
+        const numItems = [];
+        if (ev.actual) {
+          numItems.push(
             el('span', { className: 'ff-num-item' }, [
-              'คาดการณ์ (Forecast): ',
-              el('strong', { text: ev.forecast || '—' }),
-            ]),
-            el('span', { className: 'ff-num-item' }, [
-              'ครั้งก่อน (Previous): ',
-              el('strong', { text: ev.previous || '—' }),
-            ]),
+              'จริง (Actual): ',
+              el('strong', { className: actualCls, text: ev.actual }),
+            ])
+          );
+        }
+        numItems.push(
+          el('span', { className: 'ff-num-item' }, [
+            'คาดการณ์: ',
+            el('strong', { text: ev.forecast || '—' }),
           ])
         );
+        numItems.push(
+          el('span', { className: 'ff-num-item' }, [
+            'ครั้งก่อน: ',
+            el('strong', { text: ev.previous || '—' }),
+          ])
+        );
+        cardNodes.push(el('div', { className: 'ff-event-numbers mono-num' }, numItems));
       }
 
-      if (ev.impact_note_th) {
-        cardNodes.push(el('p', { className: 'ff-event-note', text: ev.impact_note_th }));
+      const evalText = ev.evaluation_summary_th || ev.impact_note_th;
+      if (evalText) {
+        cardNodes.push(el('p', { className: 'ff-event-note', text: evalText }));
       }
 
       listEl.appendChild(el('article', { className: cardCls }, cardNodes));
     });
+  }
+
+  function renderTodayFfSummary(data) {
+    const box = document.getElementById('today-ff-eval-box');
+    if (!box) return;
+    const tf = data && data.today_ff_summary;
+    if (!tf) {
+      box.classList.add('is-hidden');
+      return;
+    }
+    box.classList.remove('is-hidden');
+    clearNode(box);
+
+    const dir = normalizeDirection(tf.label || 'Neutral');
+    const scoreNum = toNum(tf.score, 0);
+
+    box.appendChild(
+      el('div', { className: 'today-ff-head' }, [
+        el('div', { className: 'today-ff-title' }, [
+          el('span', { text: 'ผลประเมินตัวเลขข่าว ForexFactory วันนี้' }),
+          tf.date_th ? el('span', { className: 'ff-today-pill', text: tf.date_th }) : null,
+        ]),
+        el('div', { className: 'sentiment-score-wrap' }, [
+          el('strong', {
+            className: 'mono-num ' + dir.textCls,
+            text: (scoreNum > 0 ? '+' : '') + Math.round(scoreNum),
+          }),
+          el('span', { className: 'dir-badge ' + dir.cls, text: dir.arrow + ' ' + dir.label }),
+        ]),
+      ])
+    );
+
+    if (tf.summary_th) {
+      box.appendChild(el('p', { className: 'today-ff-summary', text: tf.summary_th }));
+    }
+
+    box.appendChild(
+      el('div', { className: 'today-ff-meta mono-num' }, [
+        el('div', { className: 'today-ff-counts' }, [
+          el('span', { text: 'ทั้งหมดวันนี้: ' + (tf.total || 0) }),
+          el('span', { text: 'ประกาศแล้ว: ' + (tf.released_count || 0) }),
+          el('span', { text: 'รอประกาศ: ' + (tf.upcoming_count || 0) }),
+          el('span', { className: 'text-bull', text: 'Bullish ' + (tf.bullish || 0) }),
+          el('span', { className: 'text-bear', text: 'Bearish ' + (tf.bearish || 0) }),
+        ]),
+      ])
+    );
   }
 
   function renderMarketNewsTeaser(data) {
@@ -1897,9 +1977,10 @@
     if (fallbackBadge) fallbackBadge.classList.toggle('is-hidden', !data.is_fallback);
     if (scopeLabel) scopeLabel.textContent = scope;
 
-    // Also render Buy/Sell Pressure, ForexFactory economic calendar & Market-Tab teaser
+    // Also render Buy/Sell Pressure, ForexFactory economic calendar, Today summary & Market-Tab teaser
     renderBuySellPressure(data);
     renderForexFactoryCalendar(data);
+    renderTodayFfSummary(data);
     renderMarketNewsTeaser(data);
 
     // Update Sentiment Meter (-100 to +100)
@@ -1983,6 +2064,34 @@
         cardChildren.push(el('p', { className: 'news-title-en-ref', text: 'EN: ' + String(item.title_en) }));
       }
 
+      if (item && item.ff_metrics && typeof item.ff_metrics === 'object') {
+        const fm = item.ff_metrics;
+        const actualCls =
+          item.sentiment === 'Bullish'
+            ? 'ff-actual-bull'
+            : item.sentiment === 'Bearish'
+              ? 'ff-actual-bear'
+              : '';
+        const metricNodes = [
+          el('span', { className: 'ff-ccy-pill', text: String(fm.country || 'USD') }),
+        ];
+        if (fm.actual) {
+          metricNodes.push(
+            el('span', null, ['จริง: ', el('strong', { className: actualCls, text: String(fm.actual) })])
+          );
+        }
+        if (fm.forecast) {
+          metricNodes.push(el('span', null, ['คาดการณ์: ', el('strong', { text: String(fm.forecast) })]));
+        }
+        if (fm.previous) {
+          metricNodes.push(el('span', null, ['ครั้งก่อน: ', el('strong', { text: String(fm.previous) })]));
+        }
+        if (fm.time_th) {
+          metricNodes.push(el('span', null, [String(fm.time_th)]));
+        }
+        cardChildren.push(el('div', { className: 'news-ff-metrics-bar mono-num' }, metricNodes));
+      }
+
       if (item && item.summary && String(item.summary).trim() !== '') {
         cardChildren.push(el('p', { className: 'news-summary', text: String(item.summary).trim() }));
       }
@@ -1997,7 +2106,8 @@
         ])
       );
 
-      feed.appendChild(el('article', { className: 'news-item' }, cardChildren));
+      const itemCls = item && item.ff_metrics ? 'news-item news-item-ff-today' : 'news-item';
+      feed.appendChild(el('article', { className: itemCls }, cardChildren));
     });
   }
 

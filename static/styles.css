@@ -2889,3 +2889,115 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   Today's ForexFactory Numeric Evaluation Box & Card Metrics
+   ========================================================================== */
+.ff-tab-today.is-active {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #E0F2FE;
+}
+
+.ff-today-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #BAE6FD;
+}
+
+.today-ff-eval-box {
+  margin: 0 16px 10px;
+  padding: 11px 13px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, rgba(167, 139, 250, 0.11), rgba(56, 189, 248, 0.08));
+  border: 1px solid rgba(167, 139, 250, 0.34);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.today-ff-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.today-ff-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #DDD6FE;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.today-ff-summary {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+
+.today-ff-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.today-ff-counts {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.news-item-ff-today {
+  border-left: 3px solid rgba(167, 139, 250, 0.8);
+  background: rgba(167, 139, 250, 0.06);
+}
+
+.news-ff-metrics-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+  padding: 6px 9px;
+  border-radius: var(--radius-sm);
+  background: rgba(8, 12, 20, 0.6);
+  border: 1px solid var(--border-subtle);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.news-ff-metrics-bar strong {
+  color: var(--text-primary);
+}
+
+.ff-actual-bull {
+  color: #34D399 !important;
+}
+
+.ff-actual-bear {
+  color: #FB7185 !important;
+}
+
+.ff-eval-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}

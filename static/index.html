@@ -369,6 +369,7 @@
             <!-- ForexFactory Filters -->
             <div class="ff-filters" role="group" aria-label="กรองปฏิทินข่าว ForexFactory">
               <button type="button" class="filter-tab is-active" data-ff-filter="ALL">ทั้งหมด</button>
+              <button type="button" class="filter-tab ff-tab-today" data-ff-filter="TODAY">วันนี้ (Today)</button>
               <button type="button" class="filter-tab ff-tab-high" data-ff-filter="HIGH">กล่องแดง (High)</button>
               <button type="button" class="filter-tab ff-tab-med" data-ff-filter="MEDIUM">กล่องส้ม (Medium)</button>
               <button type="button" class="filter-tab" data-ff-filter="USD">USD เท่านั้น</button>
@@ -427,6 +428,9 @@
                 <span class="sc-pill sc-bear">Bearish <strong id="sc-bear-count" class="mono-num">0</strong></span>
               </div>
             </div>
+
+            <!-- Today's ForexFactory Numeric Macro Evaluation Strip -->
+            <div id="today-ff-eval-box" class="today-ff-eval-box is-hidden"></div>
 
             <!-- Filter Bars -->
             <div class="news-filters">
