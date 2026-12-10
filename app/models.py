@@ -154,10 +154,11 @@ class NewsItem(BaseModel):
     impact_tags: list[str] = Field(default_factory=list)
     summary: str = ""
     is_translated: bool = True
+    ff_metrics: Optional[dict[str, Any]] = None
 
 
 class ForexFactoryEvent(BaseModel):
-    """Important economic calendar event from ForexFactory localized to Thai."""
+    """Important economic calendar event from ForexFactory localized & evaluated in Thai."""
 
     id: str
     title: str
@@ -168,11 +169,33 @@ class ForexFactoryEvent(BaseModel):
     event_at: str
     event_ts: int
     time_th: str
+    actual: str = ""
     forecast: str = ""
     previous: str = ""
+    is_today: bool = False
+    evaluation_sentiment: str = "Neutral"
+    evaluation_score: float = 0.0
+    evaluation_mode: str = "pending"
+    evaluation_summary_th: str = ""
     affected_assets: list[str] = Field(default_factory=list)
     impact_note_th: str = ""
     url: str = "https://www.forexfactory.com/calendar"
+
+
+class TodayForexFactorySummary(BaseModel):
+    """Aggregated macro evaluation of today's ForexFactory economic numbers."""
+
+    date_th: str = ""
+    total: int = 0
+    released_count: int = 0
+    upcoming_count: int = 0
+    high_impact_today: int = 0
+    bullish: int = 0
+    bearish: int = 0
+    neutral: int = 0
+    score: float = 0.0
+    label: str = "Neutral"
+    summary_th: str = ""
 
 
 class SentimentSummaryItem(BaseModel):
@@ -219,6 +242,7 @@ class NewsResponse(BaseModel):
     items: list[NewsItem] = Field(default_factory=list)
     sentiment_summary: dict[str, SentimentSummaryItem] = Field(default_factory=dict)
     economic_calendar: list[ForexFactoryEvent] = Field(default_factory=list)
+    today_ff_summary: Optional[TodayForexFactorySummary] = None
     market_pressure: dict[str, BuySellPressureItem] = Field(default_factory=dict)
     high_impact_count: int = 0
     calendar_is_fallback: bool = False
